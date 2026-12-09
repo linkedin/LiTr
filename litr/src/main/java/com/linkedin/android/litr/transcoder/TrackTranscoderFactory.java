@@ -45,6 +45,38 @@ public class TrackTranscoderFactory {
                                   @Nullable Encoder encoder,
                                   @NonNull MediaTarget mediaTarget,
                                   @Nullable MediaFormat targetFormat) throws TrackTranscoderException {
+        return create(sourceTrack,
+                      targetTrack,
+                      mediaSource,
+                      decoder,
+                      renderer,
+                      encoder,
+                      mediaTarget,
+                      targetFormat,
+                      false);
+    }
+
+    /**
+     * Create a proper transcoder for a given source track and target media format.
+     *
+     * @param sourceTrack  source track id
+     * @param mediaSource  {@link MediaExtractor} for reading data from the source
+     * @param mediaTarget  {@link MediaTarget} for writing data to the target
+     * @param targetFormat {@link MediaFormat} with target video track parameters, null if writing "as is"
+     * @param drainEncoderBeforeRender true to drain a video encoder's ready output before each render, see
+     *                     {@link com.linkedin.android.litr.TrackTransform.Builder#setDrainEncoderBeforeRender(boolean)}
+     * @return implementation of {@link TrackTranscoder} for a given track
+     */
+    @NonNull
+    public TrackTranscoder create(int sourceTrack,
+                                  int targetTrack,
+                                  @NonNull MediaSource mediaSource,
+                                  @Nullable Decoder decoder,
+                                  @Nullable Renderer renderer,
+                                  @Nullable Encoder encoder,
+                                  @NonNull MediaTarget mediaTarget,
+                                  @Nullable MediaFormat targetFormat,
+                                  boolean drainEncoderBeforeRender) throws TrackTranscoderException {
         if (targetFormat == null) {
             return new PassthroughTranscoder(mediaSource, sourceTrack, mediaTarget, targetTrack);
         }
@@ -82,7 +114,8 @@ public class TrackTranscoderFactory {
                                             targetFormat,
                                             renderer,
                                             decoder,
-                                            encoder);
+                                            encoder,
+                                            drainEncoderBeforeRender);
         } else if (trackMimeType.startsWith("audio")) {
             Renderer audioRenderer = renderer == null
                     ? new AudioRenderer(encoder)

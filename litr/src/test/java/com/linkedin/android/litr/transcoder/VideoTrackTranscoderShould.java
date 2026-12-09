@@ -15,12 +15,15 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -40,6 +43,7 @@ import com.linkedin.android.litr.render.GlVideoRenderer;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
@@ -506,6 +510,148 @@ public class VideoTrackTranscoderShould {
     }
 
     // endregion: receiving & writing encoded frames
+
+    // region: draining encoder before render
+
+    @Test
+    public void renderBeforeTakingOneEncodedFrameWhenNotDrainingEncoderBeforeRender() throws Exception {
+        VideoTrackTranscoder videoTrackTranscoder = startWithDecodedFrameReady(false);
+        Frame encodedFrame = createEncodedFrame(0);
+        doReturn(BUFFER_INDEX).when(encoder).dequeueOutputFrame(anyLong());
+        doReturn(encodedFrame).when(encoder).getOutputFrame(BUFFER_INDEX);
+
+        videoTrackTranscoder.processNextFrame();
+
+        InOrder inOrder = inOrder(renderer, encoder, mediaTarget);
+        inOrder.verify(renderer).renderFrame((Frame) isNull(), anyLong());
+        inOrder.verify(encoder).dequeueOutputFrame(anyLong());
+        inOrder.verify(mediaTarget).writeSampleData(eq(VIDEO_TRACK), same(encodedFrame.buffer), any(MediaCodec.BufferInfo.class));
+        verify(encoder, times(1)).dequeueOutputFrame(anyLong());
+    }
+
+    @Test
+    public void writeReadyEncodedFramesBeforeRenderWhenDrainingEncoderBeforeRender() throws Exception {
+        VideoTrackTranscoder videoTrackTranscoder = startWithDecodedFrameReady(true);
+        Frame firstEncodedFrame = createEncodedFrame(0);
+        Frame secondEncodedFrame = createEncodedFrame(0);
+        when(encoder.dequeueOutputFrame(anyLong())).thenReturn(0, 1, MediaCodec.INFO_TRY_AGAIN_LATER);
+        doReturn(firstEncodedFrame).when(encoder).getOutputFrame(0);
+        doReturn(secondEncodedFrame).when(encoder).getOutputFrame(1);
+
+        int result = videoTrackTranscoder.processNextFrame();
+
+        InOrder inOrder = inOrder(mediaTarget, encoder, renderer);
+        inOrder.verify(mediaTarget).writeSampleData(eq(VIDEO_TRACK), same(firstEncodedFrame.buffer), any(MediaCodec.BufferInfo.class));
+        inOrder.verify(encoder).releaseOutputFrame(0);
+        inOrder.verify(mediaTarget).writeSampleData(eq(VIDEO_TRACK), same(secondEncodedFrame.buffer), any(MediaCodec.BufferInfo.class));
+        inOrder.verify(encoder).releaseOutputFrame(1);
+        inOrder.verify(renderer).renderFrame((Frame) isNull(), anyLong());
+        // three outputs taken by the drain (the last one is "try again later"), then one after the render
+        verify(encoder, times(4)).dequeueOutputFrame(anyLong());
+        assertThat(result, is(TrackTranscoder.RESULT_FRAME_PROCESSED));
+    }
+
+    @Test
+    public void stopDrainingEncoderAfterMaxOutputsBeforeRender() throws Exception {
+        VideoTrackTranscoder videoTrackTranscoder = startWithDecodedFrameReady(true);
+        Frame encodedFrame = createEncodedFrame(0);
+        doReturn(BUFFER_INDEX).when(encoder).dequeueOutputFrame(anyLong());
+        doReturn(encodedFrame).when(encoder).getOutputFrame(BUFFER_INDEX);
+
+        videoTrackTranscoder.processNextFrame();
+
+        InOrder inOrder = inOrder(mediaTarget, renderer);
+        inOrder.verify(mediaTarget, times(VideoTrackTranscoder.MAX_ENCODER_OUTPUTS_PER_DRAIN))
+                .writeSampleData(eq(VIDEO_TRACK), same(encodedFrame.buffer), any(MediaCodec.BufferInfo.class));
+        inOrder.verify(renderer).renderFrame((Frame) isNull(), anyLong());
+        inOrder.verify(mediaTarget).writeSampleData(eq(VIDEO_TRACK), same(encodedFrame.buffer), any(MediaCodec.BufferInfo.class));
+        verify(encoder, times(VideoTrackTranscoder.MAX_ENCODER_OUTPUTS_PER_DRAIN + 1)).dequeueOutputFrame(anyLong());
+    }
+
+    @Test
+    public void addTrackBeforeRenderWhenEncoderMediaFormatIsDrained() throws Exception {
+        VideoTrackTranscoder videoTrackTranscoder = startWithDecodedFrameReady(true);
+        MediaFormat encoderMediaFormat = mock(MediaFormat.class);
+        when(encoder.dequeueOutputFrame(anyLong()))
+                .thenReturn(MediaCodec.INFO_OUTPUT_FORMAT_CHANGED, MediaCodec.INFO_TRY_AGAIN_LATER);
+        doReturn(encoderMediaFormat).when(encoder).getOutputFormat();
+        doReturn(VIDEO_TRACK).when(mediaTarget).addTrack(any(MediaFormat.class), anyInt());
+
+        int result = videoTrackTranscoder.processNextFrame();
+
+        InOrder inOrder = inOrder(mediaTarget, renderer);
+        inOrder.verify(mediaTarget).addTrack(encoderMediaFormat, VIDEO_TRACK);
+        inOrder.verify(renderer).renderFrame((Frame) isNull(), anyLong());
+        assertThat(result, is(TrackTranscoder.RESULT_OUTPUT_MEDIA_FORMAT_CHANGED));
+    }
+
+    @Test
+    public void notTakeMoreEncoderOutputWhenEosIsDrained() throws Exception {
+        VideoTrackTranscoder videoTrackTranscoder = startWithDecodedFrameReady(true);
+        Frame eosFrame = createEncodedFrame(MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+        eosFrame.bufferInfo.size = 0;
+        doReturn(BUFFER_INDEX).when(encoder).dequeueOutputFrame(anyLong());
+        doReturn(eosFrame).when(encoder).getOutputFrame(BUFFER_INDEX);
+
+        videoTrackTranscoder.processNextFrame();
+
+        InOrder inOrder = inOrder(encoder, renderer);
+        inOrder.verify(encoder).releaseOutputFrame(BUFFER_INDEX);
+        inOrder.verify(renderer).renderFrame((Frame) isNull(), anyLong());
+        verify(encoder, times(1)).dequeueOutputFrame(anyLong());
+        verify(mediaTarget, never()).writeSampleData(anyInt(), any(ByteBuffer.class), any(MediaCodec.BufferInfo.class));
+        assertThat(videoTrackTranscoder.lastEncodeFrameResult, is(TrackTranscoder.RESULT_EOS_REACHED));
+        assertThat(videoTrackTranscoder.progress, is(1.0f));
+    }
+
+    @Test
+    public void drainEncoderBeforeRenderWhenCreatedByFactoryWithDrainOn() throws Exception {
+        TrackTranscoder trackTranscoder = new TrackTranscoderFactory().create(VIDEO_TRACK,
+                                                                             VIDEO_TRACK,
+                                                                             mediaSource,
+                                                                             decoder,
+                                                                             renderer,
+                                                                             encoder,
+                                                                             mediaTarget,
+                                                                             targetVideoFormat,
+                                                                             true);
+
+        assertThat(((VideoTrackTranscoder) trackTranscoder).drainEncoderBeforeRender, is(true));
+    }
+
+    private VideoTrackTranscoder startWithDecodedFrameReady(boolean drainEncoderBeforeRender) throws Exception {
+        MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
+        bufferInfo.flags = 0;
+        bufferInfo.presentationTimeUs = CURRENT_PRESENTATION_TIME;
+        Frame decodedFrame = new Frame(BUFFER_INDEX, ByteBuffer.allocate(BUFFER_SIZE), bufferInfo);
+        doReturn(BUFFER_INDEX).when(decoder).dequeueOutputFrame(anyLong());
+        doReturn(decodedFrame).when(decoder).getOutputFrame(BUFFER_INDEX);
+
+        VideoTrackTranscoder videoTrackTranscoder = new VideoTrackTranscoder(mediaSource,
+                                                                             VIDEO_TRACK,
+                                                                             mediaTarget,
+                                                                             VIDEO_TRACK,
+                                                                             targetVideoFormat,
+                                                                             renderer,
+                                                                             decoder,
+                                                                             encoder,
+                                                                             drainEncoderBeforeRender);
+        videoTrackTranscoder.start();
+        videoTrackTranscoder.lastExtractFrameResult = TrackTranscoder.RESULT_EOS_REACHED;
+        videoTrackTranscoder.lastDecodeFrameResult = TrackTranscoder.RESULT_FRAME_PROCESSED;
+        videoTrackTranscoder.lastEncodeFrameResult = TrackTranscoder.RESULT_FRAME_PROCESSED;
+        return videoTrackTranscoder;
+    }
+
+    private Frame createEncodedFrame(int flags) {
+        MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
+        bufferInfo.flags = flags;
+        bufferInfo.size = BUFFER_SIZE;
+        bufferInfo.presentationTimeUs = CURRENT_PRESENTATION_TIME;
+        return new Frame(BUFFER_INDEX, ByteBuffer.allocate(BUFFER_SIZE), bufferInfo);
+    }
+
+    // endregion: draining encoder before render
 
     // region: trimming media
 
