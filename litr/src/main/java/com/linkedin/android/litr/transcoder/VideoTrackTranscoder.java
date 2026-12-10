@@ -35,11 +35,17 @@ import java.util.concurrent.TimeUnit;
 public class VideoTrackTranscoder extends TrackTranscoder {
     private static final String TAG = VideoTrackTranscoder.class.getSimpleName();
 
+    // Upper bound on encoder outputs taken in one drain, so that a drain always ends
+    @VisibleForTesting static final int MAX_ENCODER_OUTPUTS_PER_DRAIN = 64;
+
     @VisibleForTesting int lastExtractFrameResult;
     @VisibleForTesting int lastDecodeFrameResult;
     @VisibleForTesting int lastEncodeFrameResult;
 
     @VisibleForTesting GlVideoRenderer renderer;
+
+    @VisibleForTesting final boolean drainEncoderBeforeRender;
+    private boolean encoderFormatChangedInDrain;
 
     @NonNull private MediaFormat sourceVideoFormat;
     @NonNull private MediaFormat targetVideoFormat;
@@ -53,7 +59,21 @@ public class VideoTrackTranscoder extends TrackTranscoder {
                          @NonNull Renderer renderer,
                          @NonNull Decoder decoder,
                          @NonNull Encoder encoder) throws TrackTranscoderException {
+        this(mediaSource, sourceTrack, mediaTarget, targetTrack, targetFormat, renderer, decoder, encoder, false);
+    }
+
+    VideoTrackTranscoder(@NonNull MediaSource mediaSource,
+                         int sourceTrack,
+                         @NonNull MediaTarget mediaTarget,
+                         int targetTrack,
+                         @NonNull MediaFormat targetFormat,
+                         @NonNull Renderer renderer,
+                         @NonNull Decoder decoder,
+                         @NonNull Encoder encoder,
+                         boolean drainEncoderBeforeRender) throws TrackTranscoderException {
         super(mediaSource, sourceTrack, mediaTarget, targetTrack, targetFormat, renderer, decoder, encoder);
+
+        this.drainEncoderBeforeRender = drainEncoderBeforeRender;
 
         lastExtractFrameResult = RESULT_FRAME_PROCESSED;
         lastDecodeFrameResult = RESULT_FRAME_PROCESSED;
@@ -125,6 +145,7 @@ public class VideoTrackTranscoder extends TrackTranscoder {
             return ERROR_TRANSCODER_NOT_RUNNING;
         }
         int result = RESULT_FRAME_PROCESSED;
+        encoderFormatChangedInDrain = false;
 
         if (lastExtractFrameResult == RESULT_END_OF_RANGE_REACHED) {
             lastExtractFrameResult = advanceToNextTrack();
@@ -145,7 +166,7 @@ public class VideoTrackTranscoder extends TrackTranscoder {
             lastEncodeFrameResult = writeEncodedOutputFrame();
         }
 
-        if (lastEncodeFrameResult == RESULT_OUTPUT_MEDIA_FORMAT_CHANGED) {
+        if (lastEncodeFrameResult == RESULT_OUTPUT_MEDIA_FORMAT_CHANGED || encoderFormatChangedInDrain) {
             result = RESULT_OUTPUT_MEDIA_FORMAT_CHANGED;
         }
 
@@ -227,6 +248,9 @@ public class VideoTrackTranscoder extends TrackTranscoder {
                 final boolean shouldRender = frameDropper == null || frameDropper.shouldRender();
 
                 if (isFrameAfterSelectionStart && shouldRender) {
+                    if (drainEncoderBeforeRender) {
+                        drainEncoder();
+                    }
                     renderer.renderFrame(null,
                             TimeUnit.MICROSECONDS.toNanos(frame.bufferInfo.presentationTimeUs - sourceMediaSelection.getStart()));
                 } else {
@@ -253,9 +277,33 @@ public class VideoTrackTranscoder extends TrackTranscoder {
     }
 
     private int writeEncodedOutputFrame() throws TrackTranscoderException {
+        return writeEncodedOutputFrame(encoder.dequeueOutputFrame(0));
+    }
+
+    /**
+     * Writes every encoded frame the encoder has ready, without waiting, until the encoder has nothing ready,
+     * reaches end of stream, or {@link #MAX_ENCODER_OUTPUTS_PER_DRAIN} outputs have been taken.
+     */
+    private void drainEncoder() throws TrackTranscoderException {
+        for (int outputs = 0;
+             outputs < MAX_ENCODER_OUTPUTS_PER_DRAIN && lastEncodeFrameResult != RESULT_EOS_REACHED;
+             outputs++) {
+            int index = encoder.dequeueOutputFrame(0);
+            if (index == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                break;
+            }
+            int encodeFrameResult = writeEncodedOutputFrame(index);
+            if (encodeFrameResult == RESULT_OUTPUT_MEDIA_FORMAT_CHANGED) {
+                encoderFormatChangedInDrain = true;
+            } else if (encodeFrameResult == RESULT_EOS_REACHED) {
+                lastEncodeFrameResult = RESULT_EOS_REACHED;
+            }
+        }
+    }
+
+    private int writeEncodedOutputFrame(int index) throws TrackTranscoderException {
         int encodeFrameResult = RESULT_FRAME_PROCESSED;
 
-        int index = encoder.dequeueOutputFrame(0);
         if (index >= 0) {
             Frame frame = encoder.getOutputFrame(index);
             if (frame == null) {

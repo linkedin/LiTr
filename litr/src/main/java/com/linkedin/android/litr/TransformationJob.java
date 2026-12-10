@@ -199,7 +199,8 @@ class TransformationJob implements Runnable {
                                                                             trackTransform.getRenderer(),
                                                                             trackTransform.getEncoder(),
                                                                             trackTransform.getMediaTarget(),
-                                                                            trackTransform.getTargetFormat());
+                                                                            trackTransform.getTargetFormat(),
+                                                                            trackTransform.shouldDrainEncoderBeforeRender());
             trackTranscoders.add(trackTranscoder);
             statsCollector.setTrackCodecs(track, trackTranscoder.getDecoderName(), trackTranscoder.getEncoderName());
         }
