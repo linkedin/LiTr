@@ -23,7 +23,8 @@ jobs:
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
-          java-version: 11
+          distribution: temurin
+          java-version: 17
 
       - name: Build
         run: ./gradlew build
