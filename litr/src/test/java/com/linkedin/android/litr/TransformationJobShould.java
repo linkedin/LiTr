@@ -127,7 +127,8 @@ public class TransformationJobShould {
                         renderer,
                         encoder,
                         mediaTarget,
-                        targetVideoFormat);
+                        targetVideoFormat,
+                        false);
 
 
         doReturn(audioTrackTranscoder)
@@ -139,7 +140,8 @@ public class TransformationJobShould {
                         null,
                         encoder,
                         mediaTarget,
-                        targetAudioFormat);
+                        targetAudioFormat,
+                        false);
 
         doReturn(RESULT_EOS_REACHED).when(videoTrackTranscoder).processNextFrame();
         doReturn(RESULT_EOS_REACHED).when(audioTrackTranscoder).processNextFrame();
@@ -253,10 +255,53 @@ public class TransformationJobShould {
                                                                            renderer,
                                                                            encoder,
                                                                            mediaTarget,
-                                                                           targetVideoFormat);
+                                                                           targetVideoFormat,
+                                                                           false);
         transformationJob.createTrackTranscoders();
 
         verify(statsCollector).setTrackCodecs(0, videoTrackTranscoder.getDecoderName(), videoTrackTranscoder.getDecoderName());
+    }
+
+    @Test
+    public void passDrainEncoderBeforeRenderToTrackTranscoderFactory() throws Exception {
+        trackTransforms.set(0, new TrackTransform.Builder(mediaSource, SOURCE_TRACK_VIDEO, mediaTarget)
+            .setDecoder(decoder)
+            .setRenderer(renderer)
+            .setEncoder(encoder)
+            .setTargetTrack(SOURCE_TRACK_VIDEO)
+            .setTargetFormat(targetVideoFormat)
+            .setDrainEncoderBeforeRender(true)
+            .build());
+        doReturn(videoTrackTranscoder).when(trackTranscoderFactory).create(SOURCE_TRACK_VIDEO,
+                                                                           SOURCE_TRACK_VIDEO,
+                                                                           mediaSource,
+                                                                           decoder,
+                                                                           renderer,
+                                                                           encoder,
+                                                                           mediaTarget,
+                                                                           targetVideoFormat,
+                                                                           true);
+
+        transformationJob.createTrackTranscoders();
+
+        verify(trackTranscoderFactory).create(SOURCE_TRACK_VIDEO,
+                                              SOURCE_TRACK_VIDEO,
+                                              mediaSource,
+                                              decoder,
+                                              renderer,
+                                              encoder,
+                                              mediaTarget,
+                                              targetVideoFormat,
+                                              true);
+        verify(trackTranscoderFactory).create(SOURCE_TRACK_AUDIO,
+                                              SOURCE_TRACK_AUDIO,
+                                              mediaSource,
+                                              decoder,
+                                              null,
+                                              encoder,
+                                              mediaTarget,
+                                              targetAudioFormat,
+                                              false);
     }
 
     @Test

@@ -29,6 +29,7 @@ public class TrackTransform {
     private final MediaFormat targetFormat;
     private final int sourceTrack;
     private final int targetTrack;
+    private final boolean drainEncoderBeforeRender;
 
     private TrackTransform(@NonNull MediaSource mediaSource,
                            @Nullable Decoder decoder,
@@ -37,7 +38,8 @@ public class TrackTransform {
                            @NonNull MediaTarget mediaTarget,
                            @Nullable MediaFormat targetFormat,
                            int sourceTrack,
-                           int targetTrack) {
+                           int targetTrack,
+                           boolean drainEncoderBeforeRender) {
         this.mediaSource = mediaSource;
         this.decoder = decoder;
         this.renderer = renderer;
@@ -46,6 +48,7 @@ public class TrackTransform {
         this.targetFormat = targetFormat;
         this.sourceTrack = sourceTrack;
         this.targetTrack = targetTrack;
+        this.drainEncoderBeforeRender = drainEncoderBeforeRender;
     }
 
     /**
@@ -118,6 +121,15 @@ public class TrackTransform {
         return targetTrack;
     }
 
+    /**
+     * Whether a video track drains its encoder's ready output before each render.
+     * See {@link Builder#setDrainEncoderBeforeRender(boolean)}.
+     * @return true if the encoder is drained before each render, false (the default) otherwise
+     */
+    public boolean shouldDrainEncoderBeforeRender() {
+        return drainEncoderBeforeRender;
+    }
+
     public static class Builder {
 
         private final MediaSource mediaSource;
@@ -129,6 +141,7 @@ public class TrackTransform {
         private Encoder encoder;
         private MediaFormat targetFormat;
         private int targetTrack;
+        private boolean drainEncoderBeforeRender;
 
         public Builder(@NonNull MediaSource mediaSource,
                        int sourceTrack,
@@ -171,6 +184,20 @@ public class TrackTransform {
             return this;
         }
 
+        /**
+         * Make a video track take every encoded frame its encoder has ready, and write it to the target, right before
+         * each decoded frame is rendered into the encoder's input surface. By default, a video track renders a frame
+         * first and then takes at most one encoded frame. On some devices, an encoder whose output is not drained can
+         * stop taking frames from its input surface, and the render then blocks the thread that would drain it.
+         * Ignored for tracks that are not video. Defaults to false.
+         * @param drainEncoderBeforeRender true to drain the encoder's ready output before each render
+         */
+        @NonNull
+        public Builder setDrainEncoderBeforeRender(boolean drainEncoderBeforeRender) {
+            this.drainEncoderBeforeRender = drainEncoderBeforeRender;
+            return this;
+        }
+
         @NonNull
         public TrackTransform build() {
             return new TrackTransform(mediaSource,
@@ -180,7 +207,8 @@ public class TrackTransform {
                                       mediaTarget,
                                       targetFormat,
                                       sourceTrack,
-                                      targetTrack);
+                                      targetTrack,
+                                      drainEncoderBeforeRender);
         }
     }
 }
