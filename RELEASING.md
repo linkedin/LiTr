@@ -10,7 +10,8 @@
 8. `git push && git push --tags`
 9. Create a new release in the releases tab on GitHub
 10. Wait for the [publish-maven-central.yml](.github/workflows/publish-maven-central.yml) action to complete.
-    The release is published to Maven Central automatically; it can take up to 30 minutes
+11. Go to [Deployments](https://central.sonatype.com/publishing/deployments) on the Central Portal,
+    wait for the deployment to show `VALIDATED`, then click "Publish". It can take up to 30 minutes
     before the artifacts become available for download.
 
 ## How it works
@@ -26,10 +27,13 @@ workflow calls `./gradlew publishToMavenCentral` to publish the `-SNAPSHOT` vers
 
 For actual releases, there is a separate [publish-maven-central.yml](.github/workflows/publish-maven-central.yml)
 workflow which runs after a new release is created in the GitHub UI. This calls
-`./gradlew publishAndReleaseToMavenCentral` on the tagged release commit, which uploads a deployment
-to the Central Portal, waits for it to be validated and then releases it to Maven Central. No manual
-promotion is required. If validation fails, the workflow fails and the errors are shown in its log and
-under [Deployments](https://central.sonatype.com/publishing/deployments) on the Central Portal.
+`./gradlew publishToMavenCentral` on the tagged release commit, which uploads a deployment to the
+Central Portal. The deployment then has to be published manually from
+[Deployments](https://central.sonatype.com/publishing/deployments) once it is validated; validation
+errors are shown there as well.
+
+Changing the workflow task to `publishAndReleaseToMavenCentral` enables automatic release: the
+workflow then waits for validation and publishes the deployment to Maven Central without the manual step.
 
 ### Secrets
 
