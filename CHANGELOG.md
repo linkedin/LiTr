@@ -1,5 +1,9 @@
 # Change Log
 
+## Version 1.5.8 (2026-12-11)
+
+- Add an option to drain the video encoder before each render #288 by @atharvapuranik90
+
 ## Version 1.5.7 (2024-08-26)
 
 - Add 16KB page size support, required for Android 15 #277 by @vamshi-dhulipala
