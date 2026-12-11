@@ -172,11 +172,11 @@ For the versions available, see the [tags on this repository](https://github.com
 You can use snapshot builds to test the latest unreleased changes. A new snapshot is published
 after every merge to the main branch by the [Deploy Snapshot Github Action workflow](.github/workflows/deploy-snapshot.yml).
 
-Just add the Sonatype snapshot repository to your Gradle scripts:
+Just add the Maven Central snapshot repository to your Gradle scripts:
 ```gradle
 repositories {
     maven {
-        url "https://oss.sonatype.org/content/repositories/snapshots/"
+        url "https://central.sonatype.com/repository/maven-snapshots/"
     }
 }
 ```
