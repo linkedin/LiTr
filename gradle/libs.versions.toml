@@ -1,18 +1,18 @@
 [versions]
 agp = "9.5.3"
-androidAnnotation = "1.2.0"
-appcompat = "1.2.0"
-coreKtx = "1.3.2"
+androidAnnotation = "1.11.0"
+appcompat = "1.8.0"
+coreKtx = "1.19.1"
 glide = "4.14.2"
 junit = "4.13.2"
 kotlin = "2.2.21"
-material = "1.3.0"
+material = "1.14.0"
 mavenPublish = "0.37.0"
 media3 = "1.9.3"
 mockito = "2.28.2"
 mockitoKotlin = "4.0.0"
 multidex = "2.0.1"
-recyclerview = "1.2.0"
+recyclerview = "1.4.0"
 
 [libraries]
 androidxAnnotation = { module = "androidx.annotation:annotation", version.ref = "androidAnnotation" }

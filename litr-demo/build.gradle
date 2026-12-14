@@ -3,8 +3,8 @@ plugins {
 }
 
 android {
-    // media3 requires compileSdk 35 and minSdk 23
-    compileSdkVersion 35
+    // media3 requires minSdk 23; androidx.core requires compileSdk 37
+    compileSdkVersion 37
     buildToolsVersion rootProject.ext.buildToolsVersion
 
     namespace 'com.linkedin.android.litr.demo'
