@@ -10,6 +10,8 @@ package com.linkedin.android.litr.demo.fragment;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.Surface;
 import android.view.View;
@@ -19,14 +21,12 @@ import android.widget.ArrayAdapter;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-
-import com.google.android.exoplayer2.ExoPlayer;
-import com.google.android.exoplayer2.SimpleExoPlayer;
-import com.google.android.exoplayer2.source.ProgressiveMediaSource;
-import com.google.android.exoplayer2.trackselection.DefaultTrackSelector;
-import com.google.android.exoplayer2.upstream.DataSource;
-import com.google.android.exoplayer2.upstream.DefaultDataSourceFactory;
-import com.google.android.exoplayer2.video.VideoListener;
+import androidx.annotation.OptIn;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import androidx.media3.common.VideoSize;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.exoplayer.ExoPlayer;
 import com.linkedin.android.litr.demo.BaseTransformationFragment;
 import com.linkedin.android.litr.demo.MediaPickerListener;
 import com.linkedin.android.litr.demo.data.SourceMedia;
@@ -34,22 +34,24 @@ import com.linkedin.android.litr.demo.databinding.FragmentVideoFilterPreviewBind
 import com.linkedin.android.litr.filter.GlFrameRenderFilter;
 import com.linkedin.android.litr.preview.VideoPreviewRenderer;
 
+// AspectRatioFrameLayout is an unstable media3 API
+@OptIn(markerClass = UnstableApi.class)
 public class VideoFilterPreviewFragment extends BaseTransformationFragment implements MediaPickerListener {
 
     private FragmentVideoFilterPreviewBinding binding;
 
     private ArrayAdapter<DemoFilter> adapter;
 
-    private DataSource.Factory dataSourceFactory;
-    private SimpleExoPlayer exoPlayer;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private ExoPlayer exoPlayer;
 
     private VideoPreviewRenderer renderer;
 
-    private VideoListener videoListener = new VideoListener() {
+    private final Player.Listener playerListener = new Player.Listener() {
         @Override
-        public void onVideoSizeChanged(int width, int height, int unappliedRotationDegrees, float pixelWidthHeightRatio) {
-            if (binding != null) {
-                binding.videoFrame.setAspectRatio((float) width / height);
+        public void onVideoSizeChanged(@NonNull VideoSize videoSize) {
+            if (binding != null && videoSize.height > 0) {
+                binding.videoFrame.setAspectRatio((float) videoSize.width / videoSize.height);
             }
         }
     };
@@ -62,13 +64,10 @@ public class VideoFilterPreviewFragment extends BaseTransformationFragment imple
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
 
         Context context = getContext().getApplicationContext();
-        dataSourceFactory = new DefaultDataSourceFactory(context, "LiTr");
-        DefaultTrackSelector trackSelector = new DefaultTrackSelector(context);
-        exoPlayer = new SimpleExoPlayer.Builder(context)
-                .setTrackSelector(trackSelector)
-                .build();
-        exoPlayer.setThrowsWhenUsingWrongThread(false);
-        renderer = new VideoPreviewRenderer(surfaceTexture -> exoPlayer.setVideoSurface(new Surface(surfaceTexture)));
+        exoPlayer = new ExoPlayer.Builder(context).build();
+        // The renderer creates its surface texture on the GL thread, but ExoPlayer must be accessed from the main thread
+        renderer = new VideoPreviewRenderer(surfaceTexture ->
+                mainHandler.post(() -> exoPlayer.setVideoSurface(new Surface(surfaceTexture))));
     }
 
     @Override
@@ -93,8 +92,8 @@ public class VideoFilterPreviewFragment extends BaseTransformationFragment imple
         });
 
         exoPlayer.setVideoSurfaceView(binding.videoPreview);
-        exoPlayer.setRepeatMode(ExoPlayer.REPEAT_MODE_ALL);
-        exoPlayer.addVideoListener(videoListener);
+        exoPlayer.setRepeatMode(Player.REPEAT_MODE_ALL);
+        exoPlayer.addListener(playerListener);
 
         binding.videoPreview.setRenderer(renderer);
 
@@ -117,7 +116,8 @@ public class VideoFilterPreviewFragment extends BaseTransformationFragment imple
     public void onDetach() {
         super.onDetach();
 
-        exoPlayer.removeVideoListener(videoListener);
+        mainHandler.removeCallbacksAndMessages(null);
+        exoPlayer.removeListener(playerListener);
         renderer.release();
         exoPlayer.release();
     }
@@ -127,8 +127,8 @@ public class VideoFilterPreviewFragment extends BaseTransformationFragment imple
         SourceMedia sourceMedia = binding.getSourceMedia();
         updateSourceMedia(sourceMedia, uri);
 
-        ProgressiveMediaSource mediaSource = new ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(uri);
-        exoPlayer.prepare(mediaSource);
+        exoPlayer.setMediaItem(MediaItem.fromUri(uri));
+        exoPlayer.prepare();
         exoPlayer.setPlayWhenReady(true);
     }
 }

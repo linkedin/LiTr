@@ -5,14 +5,15 @@ plugins {
 }
 
 android {
-    compileSdkVersion rootProject.ext.compileSdkVersion
+    // media3 requires compileSdk 35 and minSdk 23
+    compileSdkVersion 35
     buildToolsVersion rootProject.ext.buildToolsVersion
 
     namespace 'com.linkedin.android.litr.demo'
 
     defaultConfig {
         applicationId "com.linkedin.android.litr.demo"
-        minSdkVersion rootProject.ext.minSdkVersion
+        minSdkVersion 23
         targetSdkVersion rootProject.ext.targetSdkVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled true
@@ -51,8 +52,8 @@ dependencies {
     implementation libs.androidxRecyclerview
     implementation libs.androidxMultidex
     implementation libs.glide
-    implementation libs.exoplayerCore
-    implementation libs.exoplayerUi
+    implementation libs.media3Exoplayer
+    implementation libs.media3Ui
     implementation libs.material
     implementation libs.androidxCoreKtx
     implementation libs.kotlinStdLib

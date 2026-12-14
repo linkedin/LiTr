@@ -25,7 +25,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <com.google.android.exoplayer2.ui.AspectRatioFrameLayout
+        <androidx.media3.ui.AspectRatioFrameLayout
             android:id="@+id/video_frame"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -36,7 +36,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"/>
 
-        </com.google.android.exoplayer2.ui.AspectRatioFrameLayout>
+        </androidx.media3.ui.AspectRatioFrameLayout>
 
         <include layout="@layout/section_pick_video"
             android:id="@+id/section_pick_video"
