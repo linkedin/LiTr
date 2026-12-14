@@ -1,5 +1,5 @@
 [versions]
-agp = "8.13.1"
+agp = "9.5.3"
 androidAnnotation = "1.2.0"
 appcompat = "1.2.0"
 coreKtx = "1.3.2"
@@ -21,7 +21,6 @@ androidxCoreKtx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidxMultidex = { module = "androidx.multidex:multidex", version.ref = "multidex" }
 androidxRecyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
 glide = { module = "com.github.bumptech.glide:glide", version.ref = "glide" }
-glideCompiler = { module = "com.github.bumptech.glide:compiler", version.ref = "glide" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinStdLib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 kotlinTestJunit = { module = "org.jetbrains.kotlin:kotlin-test-junit", version.ref = "kotlin" }

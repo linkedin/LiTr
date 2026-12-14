@@ -1,7 +1,5 @@
 plugins {
     id 'com.android.application'
-    id 'kotlin-android'
-    id 'kotlin-kapt'
 }
 
 android {
@@ -35,9 +33,12 @@ android {
         dataBinding true
     }
 
-    kotlinOptions {
-        freeCompilerArgs += "-Xopt-in=kotlin.RequiresOptIn"
-        jvmTarget = "1.8"
+}
+
+kotlin {
+    compilerOptions {
+        optIn.add("kotlin.RequiresOptIn")
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8
     }
 }
 
@@ -57,6 +58,4 @@ dependencies {
     implementation libs.material
     implementation libs.androidxCoreKtx
     implementation libs.kotlinStdLib
-
-    kapt libs.glideCompiler
 }
