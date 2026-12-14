@@ -48,11 +48,11 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.annotation:annotation:1.2.0'
-    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+    implementation libs.androidxAnnotation
+    implementation libs.kotlinStdLib
 
-    testImplementation 'junit:junit:4.13.2'
-    testImplementation 'org.mockito:mockito-core:2.28.2'
-    testImplementation "org.jetbrains.kotlin:kotlin-test-junit:$kotlin_version"
-    testImplementation 'org.mockito.kotlin:mockito-kotlin:4.0.0'
+    testImplementation libs.junit
+    testImplementation libs.mockitoCore
+    testImplementation libs.kotlinTestJunit
+    testImplementation libs.mockitoKotlin
 }

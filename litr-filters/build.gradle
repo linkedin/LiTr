@@ -42,6 +42,6 @@ android {
 dependencies {
     implementation project(':litr')
 
-    implementation 'androidx.annotation:annotation:1.2.0'
-    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+    implementation libs.androidxAnnotation
+    implementation libs.kotlinStdLib
 }
