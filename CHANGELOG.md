@@ -1,5 +1,19 @@
 # Change Log
 
+## Version 1.5.9 (2026-12-15)
+
+- Update build tooling:
+  - gradle: 9.5.1 -> 9.6.1
+  - agp: 8.13.1 -> 9.5.3
+  - build tools: 35.0.0 -> 36.0.0
+- Remove litr and litr-filters dependency on androidx.core:core-ktx
+- Migrate from exoplayer 1.9.2 to media3 1.10.0
+- Update dependencies:
+  - androidx.annotation:annotation: 1.2.0 -> 1.11.0
+  - androidx.appcompat:appcompat: 1.2.0 -> 1.8.0
+  - com.google.android.material:material: 1.3.0 -> 1.14.0
+  - androidx.recyclerview:recyclerview: 1.4.0 -> 1.5.0
+
 ## Version 1.5.8 (2026-12-11)
 
 - Add an option to drain the video encoder before each render #288 by @atharvapuranik90
